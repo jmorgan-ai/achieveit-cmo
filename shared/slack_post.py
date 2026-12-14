@@ -120,17 +120,6 @@ def main():
     for f in a.files:
         t = open(f, encoding="utf-8").read().strip()
         if t: texts.append(t)
-    if not a.separate:   # a pack's parent repeats its first lines in the detail file: show each long line once
-        seen, deduped = set(), []
-        for t in texts:
-            keep = []
-            for ln in t.split("\n"):
-                k = ln.strip()
-                if len(k) > 40 and k in seen: continue
-                if len(k) > 40: seen.add(k)
-                keep.append(ln)
-            deduped.append("\n".join(keep))
-        texts = deduped
     texts = [tidy(t) for t in texts if t.strip()]
     if not texts:
         print(json.dumps({"ok": True, "skipped": "empty message"})); return 0

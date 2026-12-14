@@ -124,7 +124,10 @@ def pack(a):
                 hl.append({"id": "tool_status_quo", "rank": 4, "text": f"The most common 'competitor' is office tools: {shown[0][0]} is named in {shown[0][1]} of {len(comp)} opps' call summaries. Buyers are replacing a manual process more often than another product.", "evidence": ev + ", Competition__c and Identify_Pain__c, last 6 months"})
 
     # 3 where we lose (Closed_Reason__c is the structured reason; Unqualified_Reason__c splits "Unqualified")
-    lost = [r for r in recs if r.get("IsClosed") and not r.get("IsWon") and (d_(r.get("CloseDate")) or mn) >= d365]
+    def new_biz_loss(r):   # business rules ENT-05: CS reasons and "Absorbed by Other Opportunity" are not New Business losses
+        c = (r.get("Closed_Reason__c") or "").strip()
+        return not (c.startswith("CS -") or c == "Absorbed by Other Opportunity")
+    lost = [r for r in recs if r.get("IsClosed") and not r.get("IsWon") and new_biz_loss(r) and (d_(r.get("CloseDate")) or mn) >= d365]
     lost3 = [r for r in lost if (d_(r.get("CloseDate")) or mn) >= d90]
     if len(lost) >= 10:
         def reason(r):
@@ -135,12 +138,12 @@ def pack(a):
             tally.setdefault(reason(r), [0, 0])[0] += 1
         for r in lost3:
             tally.setdefault(reason(r), [0, 0])[1] += 1
-        lines.append(f"*Why opps close lost (Closed Reason; last 12 months: {len(lost)}, last 90 days: {len(lost3)})*")
+        lines.append(f"*Why opps close lost* (New Business, Closed Reason, close date; last 12 months: {len(lost)}, last 90 days: {len(lost3)}; CS and absorbed opps left out)")
         for k, (a12, a3) in sorted(tally.items(), key=lambda kv: -kv[1][0])[:10]:
             lines.append(f"• {k}: {a12} ({pct(a12, len(lost))}); last 90 days {a3} ({pct(a3, len(lost3))})")
         ns = tally.get("Unqualified: First Call No Show", [0, 0])[0]
         if ns / len(lost) >= 0.15:
-            hl.append({"id": "loss_noshow", "rank": 6, "text": f"{ns} of {len(lost)} opps closed lost in the last 12 months ({pct(ns, len(lost))}) were a first-call no-show, so they never reached a messaging conversation. The first-call promise and confirmation, not positioning, is the lever here.", "evidence": ev + ", Closed_Reason__c and Unqualified_Reason__c, close date in the last 12 months"})
+            hl.append({"id": "loss_noshow", "rank": 6, "text": f"{ns} of {len(lost)} opps closed lost in the last 12 months ({pct(ns, len(lost))}) were a first-call no-show, so they never reached a messaging conversation. RevOps notes many of these trace to SalesRoads bookings that reach the wrong contact or repeat a no-show (INT-07), so the lever is booking quality and first-call confirmation, not positioning.", "evidence": ev + ", Closed_Reason__c and Unqualified_Reason__c, close date in the last 12 months"})
         buying = sum(tally.get(k, [0, 0])[0] for k in ("Not a Priority", "Budget", "Timing"))
         if buying / len(lost) >= 0.3:
             hl.append({"id": "loss_priority", "rank": 5, "text": f"Not a Priority, Budget and Timing account for {buying} of {len(lost)} closed-lost opps ({pct(buying, len(lost))}) in the last 12 months. These are urgency and value arguments, which is where messaging can help.", "evidence": ev + ", Closed_Reason__c"})
@@ -152,7 +155,7 @@ def pack(a):
         lines.append(f"• Competitor named on closed-lost opps: " + (", ".join(f"{k} {v}" for k, v in sorted(named.items(), key=lambda kv: -kv[1])[:6]) + f" ({sum(named.values())} named; {comp_n} closed as Competition)" if named else f"none named; {comp_n} closed as Competition"))
         if comp_n and sum(named.values()) < 0.6 * comp_n:
             gaps.append(f"{comp_n} opps closed as Competition but a competitor is named on {sum(named.values())} of all {len(lost)} lost opps")
-            hl.append({"id": "competitor_gap", "rank": 2, "text": f"{comp_n} opps closed lost to Competition in the last 12 months, but a competitor is named on only {sum(named.values())} lost opps in all, so we cannot say who we lose to.", "evidence": ev + ", Closed_Reason__c, Closed_Lost_Competitor__c"})
+            hl.append({"id": "competitor_gap", "rank": 2, "text": f"{comp_n} opps closed lost to Competition in the last 12 months, but a competitor is named on only {sum(named.values())} lost opps in all, so we cannot say who we lose to. RevOps notes recorded competitive losses understate real exposure (about 5.5 to 5.9% recorded against about 9 to 9.5% once the free text is read, INT-05).", "evidence": ev + ", Closed_Reason__c, Closed_Lost_Competitor__c"})
     else:
         gaps.append("Fewer than 10 closed-lost opps in the last 12 months: loss themes left out")
 

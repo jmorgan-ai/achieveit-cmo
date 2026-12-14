@@ -17,14 +17,14 @@ TASKS = {  # scheduled task name -> trigger id
     "PM - Monday note": "trig_013jSdfYdyKM3saKXfXLWnH6", "Paid - Friday pack": "trig_01MuJd79dgwF5fEckbz2FcCF",
     "Website - Friday pack": "trig_01Wv98FKuWvx6acfjtzRqy9a", "Content - Friday pack": "trig_01YY7gN6FCwsWHf348ztUdCZ",
     "CMO - Monday brief": "trig_01B4T3M1pR5pX84YrnMJjmGx", "Product Marketing - Friday pack": "trig_01Xcki5iUQewftM8ryrjyZQN",
-    "Customers - Friday pack": "trig_01DJKGsXR3Ev2v3uyJZei4KF"}
+    "Customers - Friday pack": "trig_01DJKGsXR3Ev2v3uyJZei4KF", "Brand - Friday pack": "trig_01AuC38UA8o19yefBu5dkSY2"}
 # agent label -> (text its post starts with, scheduled task that makes it)
 POSTS = {"Ops KPI pack": ("*Marketing KPIs", "Marketing Ops"), "Ops attribution pack": ("*Attribution and performance", "Marketing Ops"),
          "Paid pack": ("*Paid,", "Paid - Friday pack"), "Product marketing pack": ("*Product marketing,", "Product Marketing - Friday pack"),
          "SEO pack": ("*SEO,", "SEO - Friday pack"), "Website pack": ("*Website,", "Website - Friday pack"),
-         "Content pack": ("*Content and social,", "Content - Friday pack"), "Customers pack": ("*Customer story candidates", "Customers - Friday pack"),
+         "Content pack": ("*Content and social,", "Content - Friday pack"), "Customers pack": ("*Customer story candidates", "Customers - Friday pack"), "Brand pack": ("*Brand,", "Brand - Friday pack"),
          "PM note": ("*Marketing, week of", "PM - Monday note"), "CMO brief": ("*CMO brief", "CMO - Monday brief")}
-FRIDAY_PACKS = {1: ["Ops KPI pack"], 2: ["Ops attribution pack", "Paid pack", "Product marketing pack"], 3: ["SEO pack", "Website pack"], 4: ["Content pack", "Customers pack"]}
+FRIDAY_PACKS = {1: ["Ops KPI pack"], 2: ["Ops attribution pack", "Paid pack", "Product marketing pack"], 3: ["SEO pack", "Website pack"], 4: ["Content pack", "Customers pack", "Brand pack"]}
 KNOWN_FEED_KEYS = {"MSAds_Campaign_Daily": "data-msads-feed", "MSAds_Search_Query": "data-msads-feed"}
 
 
@@ -77,6 +77,17 @@ def feed_rows(text):
     return rows
 
 
+def biz_days_between(newest, d):
+    """Weekdays after `newest` up to and including `d`; None when `newest` is not an ISO date."""
+    try: n = dt.date.fromisoformat((newest or "").strip()[:10])
+    except ValueError: return None
+    c, x = 0, n
+    while x < d:
+        x += dt.timedelta(days=1)
+        if x.weekday() < 5: c += 1
+    return c
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("cmd")
     for x in ("asof", "channel", "triggers", "feeds", "known", "out", "threads"): ap.add_argument("--" + x)
@@ -88,7 +99,7 @@ def main():
     if not msgs: print("channel unreadable", file=sys.stderr); sys.exit(2)
     if a.threads:
         import glob
-        for fn in sorted(glob.glob(os.path.join(a.threads, "thread_*.json"))):
+        for fn in sorted(glob.glob(os.path.join(a.threads, "thread_*"))):
             msgs += st.parse_slack(open(fn, encoding="utf-8").read())
     known = set(json.load(open(a.known))) if a.known and os.path.exists(a.known) else set()
     issues, rerun = [], []
@@ -125,6 +136,9 @@ def main():
     if a.feeds and os.path.exists(a.feeds):
         for r in feed_rows(open(a.feeds, encoding="utf-8").read()):
             if r["status"] == "OK": continue
+            # the sheet counts calendar days; a weekend is not a stale feed. Stale only when more than 2 business days old.
+            bd = biz_days_between(r["newest"], d)
+            if r["status"] == "Stale" and bd is not None and bd <= 2: continue
             key = KNOWN_FEED_KEYS.get(r["tab"])
             if key and key in known: continue  # already on the log: quiet
             issues.append({"kind": "feed", "label": "Likely cause" if r["status"] == "Empty" else "Unexplained",
@@ -139,7 +153,11 @@ def main():
             lines.append(f"• {i['what']}. {i['label']}. Owner: {i['owner']}.")
         if len(issues) > 5: lines.append(f"…and {len(issues) - 5} more on the log.")
     elif monday:
-        lines.append(f":stethoscope: *Health, {d.strftime('%a %b %-d')}*: all checks passed.")
+        unchecked = []
+        if not (a.triggers and os.path.exists(a.triggers)): unchecked.append("scheduled-task status")
+        if not (a.feeds and os.path.exists(a.feeds)): unchecked.append("data feeds")
+        lines.append(f":stethoscope: *Health, {d.strftime('%a %b %-d')}*: all checks passed"
+                     + (f" except {' and '.join(unchecked)}, which could not be read." if unchecked else "."))
     res = {"asof": d.isoformat(), "due": want, "found": [k for k in got if not k.startswith("_")], "issues": issues, "rerun_plan": rerun,
            "post": bool(lines)}
     json.dump(res, open(os.path.join(a.out, "health.json"), "w"), indent=1)

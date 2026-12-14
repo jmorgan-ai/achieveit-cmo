@@ -1,6 +1,6 @@
 ---
 name: cmo-system
-description: Shared rulebook for AchieveIt's marketing agents (ICP, messaging, KPI definitions, 2026 goals, attribution rules, sources of truth, reporting calendar, brand voice, finding format). Load first in every marketing routine (Marketing Ops, SEO, PM, Paid Media, Website and CRO, Content, Product Marketing, Customers, CMO Strategist, Ask CMO, Health) and whenever someone asks how marketing counts or attributes something.
+description: Shared rulebook for AchieveIt's marketing agents (ICP, messaging, KPI definitions, 2026 goals, attribution rules, sources of truth, reporting calendar, brand voice, finding format). Load first in every marketing routine (Marketing Ops, SEO, PM, Paid Media, Website and CRO, Content, Product Marketing, Customers, Brand, CMO Strategist, Ask CMO, Health) and whenever someone asks how marketing counts or attributes something.
 ---
 
 # AchieveIt marketing rulebook
@@ -23,14 +23,42 @@ Follow `CLAUDE.md` at the repo root. IDs are in `references/ids.md`; brand voice
 
 ## Definitions
 - **Lifecycle:** Prospect, MQL, SAL, SQL, Opportunity, Customer, Advocate.
-- **MQL:** hand-raiser with bottom-of-funnel intent (demo request, pricing request, product tour). Counted as distinct people added
-  that month to a Salesforce campaign named `Demo - ...` or `Website - Product Tour...` (this covers the pricing request).
+- **MQL:** a Campaign Member whose status is `Demo Requested` or `Converted`, counted as distinct people added that month. The campaign does not
+  matter for the count (DEF-15; Jonathan, 2026-12-10). The broader reading (pricing requests, product tours) is fine to mention but is not the count.
   Content downloads and lead scores never count. The budget sheet's hand count runs a little lower (263 vs 282, Jan to Oct 2026).
 - **Opps:** `Type = 'New Business'`, `Attribution_Source__c = 'Inbound'`, excluding `Demo_Attribution__c = 'Field Sourced'`.
 - **Late-stage pipeline:** those inbound opps in stage Proposal or Verbal.
-- **Won / lost:** stage `5a - Closed Won` / `5b - Closed Lost`. Win rate = won / (won + lost); open opps excluded.
+- **Won / lost:** `IsWon = true` / `IsClosed = true AND IsWon = false` (stage text such as `5a - Closed Won` is not consistent enough to filter on). Win rate = Closed Win Rate = won / (won + lost); open opps excluded. Name this version under every win rate; the other version, Pipeline Conversion Rate (won / all created), is not used here.
 - **ARR:** `Amount` on a won New Business opp, treated as first-year ARR.
 - **Field:** Field Sourced opps and event leads, always on their own line.
+
+## Salesforce data: the business rules skill
+RevOps maintains the skill `achieveit-business-rules` (definitions, process-change dates, data-entry conventions, cautions). Any agent that
+reads Salesforce or Vitally, or answers a question with a Salesforce number, follows it:
+1. **Load it first** with the Skill tool, before the first query. If it is not available in this session, say `business rules skill not available`
+   in the run line and carry on with this rulebook; never stop for it.
+2. **Precedence:** the skill wins on what "sales", win rate, loss reasons, segments, `Amount` and ARR mean and on which date to use. This rulebook
+   wins on marketing-only matters (calendar, 2026 goals, the attribution check rules, how a pack reads). Where the two differ, use the skill,
+   keep the pack's old basis only if listed under "Known differences" below, and say which basis a figure uses.
+3. **Cite the rule ID** (for example "per DEF-02") in a short note when a rule changes a number or a filter. Put the basis under every figure or
+   table (date basis, win-rate version, population) and show the count next to every percentage (PREF-01, INT-01).
+4. **Comparability:** flag a trend that crosses a break the skill lists: Federal exit and retention (CHG-01), ICP refocus (CHG-05, inbound volume falls
+   partly by design), $0 Amount before Demo (CHG-02, EXC-05: leave pre-Demo `Amount` out of pipeline value), retired stages (CHG-06). Recent cohorts
+   are not comparable to mature ones (INT-04). Lead-gen changes show up in bookings months later (INT-02).
+5. **Loss reasons:** `Closed_Reason__c` is the field; when it is `Unqualified`, read `Unqualified_Reason__c`; drop `CS -` reasons and
+   `Absorbed by Other Opportunity` from New Business loss analysis (ENT-04, ENT-05). Recorded competitor names understate competitive losses (ENT-07, INT-05).
+6. **Segments:** ICP views show Healthcare as its own line (or ask whether to include it) (SEG-01). Healthcare is a `Sub_Market__c` value; a wrong
+   Market or Sub Market is a data-entry error, not a segment (SEG-03, ENT-15). Public health can be Local Government or Healthcare (SEG-06). Commercial
+   is not targeted but inbound is accepted (EXC-09). Rep-level views list Account Executives only (EXC-01).
+7. **Attribution:** `Attribution_Source__c` plus `Demo_Attribution__c` (LEAD-04). Renewals and uplifts inherit the original opp's attribution, so keep them out
+   of fresh-sourcing counts (ENT-22). Reopened opps follow the 9-month rule (LEAD-08).
+8. **Decided (Jonathan, 2026-12-10):**
+   - **MQL:** Campaign Member status `Demo Requested` or `Converted`, any campaign (DEF-15). Checked: 315 people Jan to Dec 10 vs 306 on the old campaign-name rule.
+   - **Win rate:** show both. Year columns group opps by the year created and keep updating as those opps close later, including in the next year; the
+     last-12-months column (DEF-04 default) counts opps closed in the trailing 12 months. Label which is which, with counts (won/closed).
+   - **Won ARR:** the broader "sales" basis (DEF-02: New Business plus recurring Upsell Growth/Services plus 2026 Renewal Uplift) is welcome, mostly cut by
+     Inbound and Field. The KPI scorecard stays on New Business against its plan goals and says so; a DEF-02 sales line is not built yet (open item).
+   - **Open:** how to tell a Field campaign from a Non-Field one, so MQLs can be split. Until then MQLs are one total and the Non-Field scorecard line includes any Field demo requests.
 
 ## 2026 goals (Marketing Budget & Performance.xlsx plan)
 Non-Field is marketing's main scorecard; Field on its own line; All is the total.

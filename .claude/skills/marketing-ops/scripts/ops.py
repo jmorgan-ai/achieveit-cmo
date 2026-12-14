@@ -9,7 +9,8 @@ Inputs (captured connector results, never retyped):
   IN/opps.json    query A (pack) or D (daily)          required
   IN/osdr.json    query B (OSDR aggregate)             pack
   IN/lost_YYYY.json query C, one file per close year (this year and the two before)  required
-  IN/mql.json     query E (demo/tour members by month) pack
+  IN/mql.json     query E (Demo Requested / Converted members by month) pack
+  IN/osdr_t12.json query B2 (OSDR closed in the last 12 months; optional, OSDR T12 shows n/a without it)  pack
   IN/budget.txt   Marketing Budget & Performance.xlsx sheet "2026 Spend" text   pack, optional
 Outputs:
   OUT/fixes.csv           every proposed attribution fix (kept with the run; the full list is also posted in the thread)
@@ -253,7 +254,7 @@ def field_spend(rows, months):
 
 
 # ---------------------------------------------------------------- pack
-def pack(a, opps_all, osdr, lost, mql, btxt):
+def pack(a, opps_all, osdr, lost, mql, btxt, osdr_t12=None):
     asof = a.asof
     if a.month:
         y, m = map(int, a.month.split("-"))
@@ -325,7 +326,7 @@ def pack(a, opps_all, osdr, lost, mql, btxt):
     period = f"{label} and Q{q}" if m % 3 == 0 else label
     sc_text = (f":dart: *Scorecard, {period}* (Salesforce as of {asof}; spend from Marketing Budget & Performance.xlsx)\n"
                + "\n\n".join(lines)
-               + "\n_MQLs = people added to a Demo or Product Tour campaign in the period (Salesforce). Opps = new business, "
+               + "\n_MQLs = distinct people whose Campaign Member status is Demo Requested or Converted, added in the period; the campaign does not matter (Salesforce, DEF-15). Opps = new business, "
                  "Attribution Source Inbound, not Field Sourced. Won = closed won in the period. Goals are the 2026 plan spread evenly by month._")
     for nm, actual, goal in [("opps", nf["opps_ytd"], GOALS["Non-Field"]["opps"] / 12 * m),
                              ("MQLs", nf["mql_ytd"], GOALS["Non-Field"]["mqls"] / 12 * m),
@@ -396,14 +397,29 @@ def pack(a, opps_all, osdr, lost, mql, btxt):
         else: g["open"] += amt
     attrs = ["Marketing Sourced", "OSDR Sourced", "Field Sourced", "Referral", "AE Sourced", "Partner Sourced"]
     attrs += sorted({a_ for a_, _ in agg} - set(attrs))
+    # trailing 12 months (DEF-04): closed won / (won + lost) by close date, any created year. OSDR comes from query B2.
+    t12_lo = a.asof - dt.timedelta(days=365)
+    t12 = defaultdict(lambda: {"won": 0, "lost": 0})
+    for o in opps:
+        if o["attr"] == "OSDR Sourced" or is_test(o) or not o["closed"] or not o["close"] or not (t12_lo < o["close"] <= a.asof): continue
+        t12[o["attr"] or "(blank)"]["won" if o["won"] else "lost"] += 1
+    if osdr_t12 is not None:
+        for r in osdr_t12:
+            t12["OSDR Sourced"]["won" if r["IsWon"] else "lost"] += int(r["n"])
+    def t12_cell(at):
+        if at == "OSDR Sourced" and osdr_t12 is None: return "n/a"
+        g = t12[at]
+        return f"{rate(g['won'], g['lost'])} ({g['won']}/{g['won'] + g['lost']})" if g["won"] + g["lost"] else "none closed"
     tr = []
     for at in attrs:
         p_, c_ = agg[(at, y - 1)], agg[(at, y)]
         if not p_["opps"] and not c_["opps"]: continue
         tr.append([at, p_["opps"], rate(p_["won"], p_["lost"]), k(p_["won_arr"]),
-                   c_["opps"], rate(c_["won"], c_["lost"]), k(c_["won_arr"]), k(c_["open"])])
-    res_text = (f":bar_chart: *Results by attribution* (opps grouped by the year created; win rate = won / (won + lost))\n"
-                + table(["Attribution", f"{y-1} opps", "win rate", "won ARR", f"{y} opps", "win rate", "won ARR", "open"], tr))
+                   c_["opps"], rate(c_["won"], c_["lost"]), k(c_["won_arr"]), k(c_["open"]), t12_cell(at)])
+    res_text = (f":bar_chart: *Results by attribution* (New Business. Year columns group opps by the year created and keep updating as opps created that year close later, "
+                f"including after the year ends; the current year is still maturing. Last 12 months = opps closed {t12_lo + dt.timedelta(days=1)} to {a.asof}, any created year. "
+                "Win rate = Closed Win Rate, won / (won + lost), open opps left out; won ARR = Amount on won opps)\n"
+                + table(["Attribution", f"{y-1} opps", "win rate", "won ARR", f"{y} opps", "win rate", "won ARR", "open", "last 12 mo win rate (won/closed)"], tr))
     ms_p, ms_c = agg[("Marketing Sourced", y - 1)], agg[("Marketing Sourced", y)]
     if ms_p["won"] + ms_p["lost"] and ms_c["won"] + ms_c["lost"]:
         highlights.append({"kind": "winrate", "prior": round(ms_p["won"] / (ms_p["won"] + ms_p["lost"]), 3),
@@ -487,10 +503,10 @@ def pack(a, opps_all, osdr, lost, mql, btxt):
                            "text": f"{len(ai)} of {answered} answered Non-Field opps in {y} to date say they found us through an AI assistant ({k(sum(o['amount'] for o in ai if not o['closed']))} open, {k(sum(o['amount'] for o in ai if o['won']))} won)",
                            "evidence": "Salesforce Opportunity.Lead_Source_Mentioned__c, keyword read"})
     # ---- write
-    head = (f"Non-Field {label}: {nf['mql_m'] if nf['mql_m'] is not None else 'n/a'} MQLs (goal 44), {nf['opps_m']} opps (goal 13), "
-            f"{k(nf['arr_m'])} won ARR (goal $60K)."
+    head = (f"Non-Field {label}: {nf['mql_m'] if nf['mql_m'] is not None else 'n/a'} MQLs in the month (goal 44), {nf['opps_m']} opps (goal 13), "
+            f"{k(nf['arr_m'])} New Business won ARR (goal $60K)."
             + (f" Q{q}: {nf['qtr']['mqls']} MQLs (goal {525/4:.0f}), {nf['qtr']['opps']} opps (goal {155/4:.0f}), "
-               f"{k(nf['qtr']['arr'])} won ARR (goal $180K)." if nf["qtr"] else "")
+               f"{k(nf['qtr']['arr'])} New Business won ARR (goal $180K)." if nf["qtr"] else "")
             + f" Late-stage pipeline now {k(nf['late_amt'])} (goal over $325K).")
     fix_line = (f"Attribution: {len(fixes)} opp fixes" + (f" plus one bulk update ({osdr_blank} OSDR opps with no Attribution Source)" if osdr_blank else "")
                 + " proposed for Amanda.")
@@ -523,6 +539,21 @@ def pack(a, opps_all, osdr, lost, mql, btxt):
 def daily(a, opps, lost):
     os.makedirs(os.path.join(a.out, "slack"), exist_ok=True)
     fixes = check(opps, lost)
+    # an opp is flagged once per week: skip opps already in this week's Research log thread, and merge one opp's rules into one line
+    seen_ids = set()
+    if a.seen and os.path.exists(a.seen):
+        seen_ids = set(re.findall(r"006[A-Za-z0-9]{12,15}", open(a.seen, encoding="utf-8").read()))
+    already = sum(1 for x in fixes if x["opp_id"] in seen_ids)
+    fixes = [x for x in fixes if x["opp_id"] not in seen_ids]
+    merged, order = {}, []
+    for x in fixes:
+        if x["opp_id"] not in merged: merged[x["opp_id"]] = dict(x); order.append(x["opp_id"])
+        else:
+            m_ = merged[x["opp_id"]]
+            if x["issue"] not in m_["issue"]: m_["issue"] += "; " + x["issue"]
+            if x["proposed"] not in m_["proposed"]: m_["proposed"] += "; " + x["proposed"]
+            if x["evidence"] and x["evidence"] not in m_["evidence"]: m_["evidence"] = (m_["evidence"] + "; " + x["evidence"]).strip("; ")
+    fixes = [merged[i] for i in order]
     with open(os.path.join(a.out, "fixes.csv"), "w", newline="") as f:
         if fixes:
             w = csv.DictWriter(f, fieldnames=list(fixes[0])); w.writeheader(); w.writerows(fixes)
@@ -533,7 +564,7 @@ def daily(a, opps, lost):
                          + (f" _{x['evidence']}_" if x["evidence"] else ""))
         if len(fixes) > 10: lines.append(f"…and {len(fixes)-10} more; all go into the monthly attribution pack.")
         open(os.path.join(a.out, "slack", "00_parent.txt"), "w").write("\n".join(lines) + "\n")
-    summ = {"mode": "daily", "checked": len(opps), "fixes": len(fixes), "post": bool(fixes)}
+    summ = {"mode": "daily", "checked": len(opps), "fixes": len(fixes), "already_flagged_this_week": already, "post": bool(fixes)}
     json.dump(summ, open(os.path.join(a.out, "summary.json"), "w"))
     print(json.dumps(summ))
 
@@ -561,6 +592,7 @@ def main():
     ap.add_argument("--asof", required=True, type=dt.date.fromisoformat)
     ap.add_argument("--month")
     ap.add_argument("--part", choices=["kpi", "attribution"], default="attribution")
+    ap.add_argument("--seen", help="text of this week's Research log thread (shared/thread_dump.py); opps already linked there are not flagged again")
     ap.add_argument("--in", dest="inp", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -577,7 +609,8 @@ def main():
     mql = load(os.path.join(a.inp, "mql.json"))
     bp = os.path.join(a.inp, "budget.txt")
     btxt = open(bp).read() if os.path.exists(bp) else None
-    pack(a, opps, osdr, lost, mql, btxt)
+    osdr_t12 = load(os.path.join(a.inp, "osdr_t12.json"), required=False)
+    pack(a, opps, osdr, lost, mql, btxt, osdr_t12)
 
 
 if __name__ == "__main__":
