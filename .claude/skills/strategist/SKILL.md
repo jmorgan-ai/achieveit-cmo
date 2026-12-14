@@ -20,7 +20,7 @@ Set up: `R=<repo root>; S=$R/.claude/skills/strategist/scripts/strategist.py; L=
 
 ## 2. Inputs
 1. `python3 $S facts --asof D --decisions $R/docs/decisions.md --out $W/out` (review today, review next week, packs posting Friday, open decisions).
-2. Slack: `slack_read_channel` for C0CJRL8KDRS, last 8 days (`oldest` = 8 days ago as a Slack timestamp), page until done. Save with
+2. Slack: first `slack_list_channel_members` for C0CJRL8KDRS (U45A7FFV4 Jonathan, U32KHRMTJ Amanda, U0BGWQLFBG8 Cristina): any "invite X" line in the brief or the open decisions names only the reviewers not in that list; if the list can't be read, say "channel membership not checked" instead of naming anyone. Then `slack_read_channel` for C0CJRL8KDRS, last 8 days (`oldest` = 8 days ago as a Slack timestamp), page until done. Save with
    `python3 $C --tool slack_read_channel --text --match-contains C0CJRL8KDRS --out $W/in/channel.json`. If Slack can't be read, post
    `:warning: CMO brief did not run: Slack unavailable` and stop.
 3. Research logs: the agents' packs are replies in the weekly "Research log, week of ..." posts (bot posts at top level). For each such post in the channel read
@@ -44,6 +44,7 @@ Set up: `R=<repo root>; S=$R/.claude/skills/strategist/scripts/strategist.py; L=
 
 ## 4. Think (this is the strategist's job)
 Read the week's bot posts as a whole against `principles.md`.
+Wording: a count is a count, never a date. Write "17 MQLs in November (goal 44)", not "Nov 17 vs goal 44".
 1. **Focus**: the (at most three) items that most move Non-Field MQLs, opps and ARR or unblock data trust. Prefer open items with evidence over new noise.
 2. **Conflicts**: any two posts pointing in different directions. Apply the source hierarchy, state the call and a label (Explained, Likely cause, Unexplained). Log an unresolved one as Kind = Conflict (create_items) with an owner.
 3. **Consolidation**: the same finding in several packs becomes one line naming the packs.
@@ -74,7 +75,7 @@ The brief is the only thing most people read. One short parent message, then one
 Focus has at most three numbered items; Needs you at most three; omit a section with nothing in it. Write `Quiet week. Nothing needs a decision.` if everything is empty.
 The label on a call is Explained, Likely cause or Unexplained and describes how well the cause is known; it is never used for anything else.
 
-**Per-agent replies** (`$W/out/agents/NN_<agent>.txt`, one file per agent in `packs.json`, in this order: Ops, Paid, SEO, Website, Content, Product Marketing, Customers, PM, Health), each under 50 words:
+**Per-agent replies** (`$W/out/agents/NN_<agent>.txt`, one file per agent in `packs.json`, in this order: Ops, Paid, SEO, Website, Content, Product Marketing, Customers, Brand, PM, Health), each under 50 words:
 ```
 *<Agent>:* <the one or two things from that pack that matter, numbers as posted>. <Suggested owner and step, if any>.
 <Full pack: link from packs.json>

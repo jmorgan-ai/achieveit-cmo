@@ -7,7 +7,7 @@ description: Customer Marketing agent for AchieveIt. On the Friday before the fo
 
 Load `cmo-system` first. All numbers come from `scripts/customers.py`; never compute or retype a number, and save connector results with `shared/capture.py`.
 Reviewers: Amanda and Cristina. **Reads** Salesforce Opportunity and Buffer sent posts (read-only). **Writes** only Slack posts to #marketing-cmo via `shared/slack_post.py`.
-It never contacts a customer, drafts to one, or posts or publishes anything. Customer names only go to the team in Slack; a story is public only after the customer agrees.
+It never contacts a customer, drafts to one, or posts or publishes anything. Customer names only go to the team in Slack; a story is public only after the customer agrees. Salesforce numbers follow the business rules skill: see cmo-system, "Salesforce data".
 
 Set up: `R=<repo root>; S=$R/.claude/skills/customers/scripts/customers.py; C=$R/shared/capture.py; W=$(mktemp -d); mkdir -p $W/in $W/out`. `D` = today in America/Denver.
 

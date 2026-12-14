@@ -6,7 +6,7 @@ description: Marketing Ops agent for AchieveIt. Weekdays, flags new Salesforce o
 # Marketing Ops
 
 Load `cmo-system` first. Queries are in `references/queries.md`. All numbers come from `scripts/ops.py`; never compute,
-round or restate a number yourself, and never retype a connector result (capture it with `shared/capture.py`).
+round or restate a number yourself, and never retype a connector result (capture it with `shared/capture.py`). Salesforce numbers follow the business rules skill: see cmo-system, "Salesforce data".
 
 **Reads** Salesforce and Marketing Budget & Performance.xlsx. **Writes** only Slack posts to #marketing-cmo through
 `shared/slack_post.py`. It never changes Salesforce: every fix is a proposal for Amanda or the opp owner.
@@ -26,13 +26,13 @@ The period is last month (`"month"`); when last month ends a quarter, the scorec
 ## 2. Daily check
 1. Query D (since the previous weekday) and query C for this year and the two before. Capture to `$W/in/opps.json`
    and `$W/in/lost_<year>.json`.
-2. `python3 $S --mode daily --asof D --in $W/in --out $W/out`.
+2. `python3 $R/shared/thread_dump.py --out $W/in/thread_seen.txt` (this week's Research log thread; if it prints `"ok": false`, go on without it and add `thread not readable` to the run line), then `python3 $S --mode daily --asof D --in $W/in --seen $W/in/thread_seen.txt --out $W/out`. An opp already linked in this week's thread is not flagged again, and one opp's rules come out as one line.
 3. If `$W/out/slack/00_parent.txt` exists, post it: `python3 $R/shared/slack_post.py --weekly $W/out/slack/*.txt` (every file in name order; one reply in the week's Research log thread, see cmo-system, Posting).
    No file = nothing broke a rule: post nothing.
 Use a fresh `$W` for the pack.
 
 ## 3. Pack (KPI or attribution)
-1. Queries A, B, C (three years), E and F (queries.md). Capture each to its file in `$W/in`.
+1. Queries A, B, B2, C (three years), E and F (queries.md; B2 is optional: without it the OSDR last-12-month win rate shows n/a). Capture each to its file in `$W/in`.
    If Salesforce fails, post `:warning: Marketing Ops <part> pack did not run: Salesforce unavailable` and stop.
    If the budget sheet can't be read, carry on without `budget.txt`.
 2. `python3 $S --mode pack --part kpi|attribution --month <month> --asof D --in $W/in --out $W/out`.
@@ -57,6 +57,6 @@ One line: `Marketing Ops D: daily <n checked>/<n flagged>[, <part> pack <month>:
   Attribution Source blank (OSDR ones counted as one bulk update); event or webinar opps with no Custom Source; Market blank
   on open opps.
 - Scorecard: definitions and goals from the cmo-system rulebook. Non-Field spend = budget sheet "Total" row; Field spend =
-  "Conferences" row. MQLs = distinct people added to a `Demo - ` or `Website - Product Tour` campaign in the month.
+  "Conferences" row. MQLs = distinct people whose Campaign Member status is Demo Requested or Converted, added in the month (any campaign).
 - Channel economics: Non-Field opps by Custom Source, spend from the budget sheet rows named in `CHANNELS`.
 - Rates on fewer than 5 closed opps are marked `(n<5)`.

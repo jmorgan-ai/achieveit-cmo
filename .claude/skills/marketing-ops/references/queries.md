@@ -53,15 +53,26 @@ ORDER BY CreatedDate LIMIT 500
 `SINCE` = the previous weekday (Monday: the Friday before). Capture: `--match-contains "q=CreatedDate >= <SINCE>T12:00:00Z"`.
 
 ## E. MQLs by month -> `in/mql.json`
+MQL = Campaign Member status `Demo Requested` or `Converted`; the campaign does not matter (DEF-15; Jonathan, 2026-12-10).
 ```sql
 SELECT CALENDAR_YEAR(CreatedDate) y, CALENDAR_MONTH(CreatedDate) m, COUNT(Id) n, COUNT_DISTINCT(LeadOrContactId) d
 FROM CampaignMember
-WHERE CreatedDate >= Y1-01-01T00:00:00Z
-  AND (Campaign.Name LIKE 'Demo - %' OR Campaign.Name LIKE 'Website - Product Tour%')
+WHERE CreatedDate >= Y1-01-01T00:00:00Z AND Status IN ('Demo Requested', 'Converted')
 GROUP BY CALENDAR_YEAR(CreatedDate), CALENDAR_MONTH(CreatedDate)
 ORDER BY CALENDAR_YEAR(CreatedDate), CALENDAR_MONTH(CreatedDate)
 ```
-Capture: `--match-contains "q=COUNT_DISTINCT(LeadOrContactId) d FROM CampaignMember"`. The script uses `d` (distinct people).
+Capture: `--match-contains "q=COUNT_DISTINCT(LeadOrContactId) d FROM CampaignMember"`. The script uses `d` (distinct people). Checked 2026-12-10: 315 people
+Jan to Dec 10 on this rule against 306 on the old Demo/Product Tour campaign rule.
+
+## B2. OSDR closed in the last 12 months -> `in/osdr_t12.json` (optional)
+```sql
+SELECT IsWon, COUNT(Id) n, SUM(Amount) amt
+FROM Opportunity
+WHERE Type = 'New Business' AND Demo_Attribution__c = 'OSDR Sourced' AND IsClosed = true
+  AND CloseDate > <ASOF minus 365 days> AND CloseDate <= <ASOF>
+GROUP BY IsWon
+```
+Capture: `--match-contains "q=SELECT IsWon, COUNT(Id) n, SUM(Amount) amt"`. Without it the OSDR last-12-month win rate shows n/a.
 
 ## F. Budget sheet -> `in/budget.txt`
 `read_resource` on `file:///<budget driveId>/<budget itemId>` (references/ids.md in cmo-system). The first call lists the

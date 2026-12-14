@@ -19,7 +19,7 @@ PLINK = "https://achieveit.slack.com/archives/C0CJRL8KDRS/p{}?thread_ts={}&cid=C
 HEADERS = [  # (text the post starts with, agent)
     ("*New opps that break an attribution rule", "Ops"), ("*Marketing KPIs", "Ops"), ("*Attribution and performance", "Ops"),
     ("*Paid,", "Paid"), ("*SEO,", "SEO"), ("*Website,", "Website"), ("*Content and social,", "Content"),
-    ("*Product marketing,", "Product Marketing"), ("*Customer story candidates", "Customers"), ("*Marketing, week of", "PM"),
+    ("*Product marketing,", "Product Marketing"), ("*Customer story candidates", "Customers"), ("*Brand,", "Brand"), ("*Marketing, week of", "PM"),
     ("*Health", "Health"), ("*CMO brief", "Strategist"),
 ]
 

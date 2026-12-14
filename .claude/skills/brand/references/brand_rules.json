@@ -1,0 +1,17 @@
+{
+  "snapshot_date": "2026-12-10",
+  "source": "achieveit-brand-visuals skill and the AchieveIt Design System (org default, last published 2026-12-09). The Design System is the source of truth; this file is a dated copy so scheduled runs can check without opening it. Change it only by pull request, and only after Amanda confirms.",
+  "owner": "Amanda Ferenczy (Marketing); Jonathan approves as backup",
+  "name": {"correct": "AchieveIt", "wrong_spellings": ["Achieve It", "Achieveit", "AchieveIT", "achieveit"]},
+  "palette": {
+    "green": "#5FC29F", "blue": "#006697", "grey": "#666666", "dark_grey": "#4C4C4C",
+    "mint": "#D2EFE5", "mint_light": "#F2F8F5", "amber_attention": "#F6B267", "red_risk": "#E95754", "white": "#FFFFFF"
+  },
+  "text_never": ["#5FC29F", "#D2EFE5", "#F2F8F5"],
+  "fonts": {"marketing": "Poppins", "product_ui": "Roboto", "allowed_fallbacks": ["sans-serif", "system-ui", "-apple-system", "Segoe UI", "Arial", "Helvetica"], "max_text_weight": "SemiBold"},
+  "retired": {"words": ["navy", "gradient"], "phrases": [], "note": "Navy and the blue-to-green gradient are retired. Amanda to add retired taglines, old product names and old logo file names to phrases."},
+  "shape": {"button_radius_px": 4, "card_radius_px": 6, "panel_radius_px": "10-16", "no": ["pills", "squircles"]},
+  "background": "white, a mint tint, or the white to #D2EFE5 gradient only; no dark fields, purple, neon, multi-hue or mesh gradients, glows, textures or grain",
+  "logos": "only the files in the Design System assets/logos folder (wordmarks and the green 'it' bug); never redrawn, recolored, distorted or crowded",
+  "known_stale_in_design_system": "decisions.md 2026-12: Design System readme still says eyebrows and link hover are green; Amanda to decide button text colour on #5FC29F, the product nav bar and the product green"
+}
